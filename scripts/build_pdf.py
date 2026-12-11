@@ -1,6 +1,10 @@
-"""把多篇中英对照 Markdown 编译成单个 PDF。
+"""把中英对照 Markdown 编译成 PDF，按论文主题自动选择排版模板。
 
-用法: python build_pdf.py <输出.pdf> <md1> [md2 ...]
+用法:
+    python build_pdf.py <输出.pdf> <md1> [md2 ...] [--theme auto|clinical|ml|general]
+    python build_pdf.py --list-themes
+
+- 模板存放在 <skill>/assets/templates/*.css；主题由正文关键词判定，可用 --theme 覆盖
 - 自动处理 KaTeX 公式、表格、图片（figures/ 相对路径）
 - 图片用绝对路径时自动改写为相对 figures/
 - 需要本机有 Edge（msedge.exe）；KaTeX 走 CDN（联网）
@@ -19,6 +23,56 @@ import markdown.util
 markdown.util.get_installed_extensions = lambda: []
 
 MATH_MARK = "\u0001"
+SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TEMPLATE_DIR = os.path.join(SKILL_DIR, "assets", "templates")
+THEMES = ("clinical", "ml", "general")
+DEFAULT_THEME = "general"
+
+# 判定用关键词：命中数最多且明显领先者胜；否则退回通用模板。
+# 生物、人文等学科暂归通用模板，若需要可另加 assets/templates/<name>.css 并在 THEMES 注册。
+KEYWORDS = {
+    "clinical": [
+        "患者", "病例", "临床", "诊断", "治疗", "队列", "血清", "免疫", "川崎", "患儿",
+        "随访", "敏感性", "特异度", "列线图", "心电图", "动脉瘤", "炎症", "生物标志物",
+        "入院", "回顾性", "前瞻性", "手术", "用药", "血压", "检验",
+        "patient", "clinical", "diagnos", "cohort", "serum", "immun", "biomarker",
+        "hospital", "therapy", "lesion", "pediatric", "nomogram",
+    ],
+    "ml": [
+        "神经网络", "大模型", "语言模型", "预训练", "微调", "注意力", "编码器",
+        "解码器", "优化器", "梯度", "数据集", "基准", "智能体", "泛化", "上下文窗口",
+        "neural", "transformer", "pretrain", "fine-tun", "token", "decoder",
+        "encoder", "embedding", "mixture-of-experts", "rollout", "混合专家",
+    ],
+    "general": [
+        "语域", "社会语言", "敬语", "称呼", "方言", "母语者", "评分者", "被试",
+        "参与者", "访谈", "问卷", "量表", "质性", "预注册", "伦理", "知情同意",
+        "语言学", "课堂", "学生", "教师", "政策", "叙事", "文本分析",
+        "register", "sociolinguist", "honorific", "participant", "rater", "intervi",
+        "questionnaire", "qualitative", "preregistr", "ethic", "consent",
+        "linguistic", "classroom", "narrative", "ethnograph",
+    ],
+}
+
+
+def detect_theme(text: str) -> tuple:
+    """返回 (主题, 各主题得分)。得分不足或差距不明显时退回通用模板。"""
+    low = text.lower()
+    scores = {t: sum(low.count(k.lower()) for k in KEYWORDS.get(t, [])) for t in THEMES}
+    ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
+    best, top = ranked[0]
+    second = ranked[1][1] if len(ranked) > 1 else 0
+    # 短稿也能判：绝对门槛 5，且须领先第二名 2 倍（只压过一点点就退回通用）
+    if top < 3 or top < 2 * max(second, 1):
+        return DEFAULT_THEME, scores
+    return best, scores
+
+
+def load_css(theme: str) -> str:
+    path = os.path.join(TEMPLATE_DIR, f"{theme}.css")
+    if not os.path.isfile(path):
+        raise FileNotFoundError(f"模板不存在: {path}（可选: {', '.join(THEMES)}）")
+    return open(path, encoding="utf-8").read()
 
 
 def convert(text: str) -> str:
@@ -49,6 +103,14 @@ def convert(text: str) -> str:
     return body
 
 
+FIG_RE = re.compile(r"(<p><img[^>]*></p>\s*<p><strong>(?:图|Figure|FIGURE|Table|TABLE).*?</p>)", re.S)
+
+
+def wrap_figures(body: str) -> str:
+    """把「图 + 图题」包进同一块，避免图与图题被分页拆开。"""
+    return FIG_RE.sub(r'<div class="figwrap">\1</div>', body)
+
+
 def get_title(text: str) -> str:
     for line in text.splitlines():
         s = line.strip()
@@ -65,46 +127,12 @@ def find_edge() -> str:
     for c in candidates:
         if os.path.isfile(c):
             return c
-    # PATH 里找
     for d in os.environ.get("PATH", "").split(os.pathsep):
         p = os.path.join(d, "msedge.exe")
         if os.path.isfile(p):
             return p
     return ""
 
-
-CSS = """
-@page { size: A4; margin: 17mm 15mm; }
-html, body { margin: 0; padding: 0; }
-body { font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
-       font-size: 10pt; line-height: 1.62; color: #181818; }
-h1 { font-size: 16pt; line-height: 1.35; color: #123c66; border-bottom: 2px solid #2c6ea0;
-     padding-bottom: 6px; margin: 0 0 0.6em; }
-h2 { font-size: 12.5pt; color: #2c6ea0; margin: 1.1em 0 0.35em; border-left: 4px solid #2c6ea0;
-     padding-left: 8px; }
-h3 { font-size: 11pt; color: #333; margin: 0.9em 0 0.3em; }
-h4 { font-size: 10pt; color: #444; margin: 0.7em 0 0.25em; }
-p { margin: 0.45em 0; text-align: justify; }
-blockquote { border-left: 3px solid #7fa8cc; background: #f4f8fc; margin: 0.4em 0;
-     padding: 0.35em 0.8em; color: #2a4a6a; }
-code { font-family: Consolas, "Courier New", monospace; font-size: 8.6pt;
-       background: #f2f2f2; padding: 0 3px; border-radius: 3px; }
-pre { background: #f6f6f6; border: 1px solid #ddd; border-radius: 4px; padding: 8px 10px;
-      font-size: 8.4pt; overflow-x: auto; }
-pre code { background: none; padding: 0; }
-table { border-collapse: collapse; width: 100%; font-size: 8.4pt; margin: 0.55em 0; }
-th, td { border: 1px solid #c5c5c5; padding: 3.5px 6px; text-align: left; vertical-align: top; }
-th { background: #eaf1f8; font-weight: 600; }
-img { max-width: 100%; height: auto; display: block; margin: 0.6em auto; }
-.math-display { margin: 0.6em 0; text-align: center; overflow-x: auto; }
-.cover { text-align: center; padding-top: 100px; page-break-after: always; }
-.cover h1 { border: none; font-size: 24pt; color: #123c66; }
-.cover .meta { font-size: 10.5pt; color: #667; margin-top: 40px; line-height: 2; }
-.toc { page-break-after: always; }
-.toc ol { font-size: 10.5pt; line-height: 2.1; padding-left: 1.4em; }
-.toc a { color: #123c66; text-decoration: none; }
-.paper { page-break-before: always; }
-"""
 
 SCRIPT = """
 <script>
@@ -120,12 +148,79 @@ document.addEventListener('DOMContentLoaded', function () {
 """
 
 
+def parse_args(argv: list) -> tuple:
+    theme, cover_note, positional, i = "auto", "", [], 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--list-themes":
+            print("可用模板:", ", ".join(THEMES))
+            print(f"默认: auto（判定失败退回 {DEFAULT_THEME}）")
+            sys.exit(0)
+        if a.startswith("--theme="):
+            theme = a.split("=", 1)[1]
+        elif a == "--theme":
+            i += 1
+            if i >= len(argv):
+                print("--theme 缺少取值", file=sys.stderr)
+                sys.exit(2)
+            theme = argv[i]
+        elif a.startswith("--cover-note="):
+            cover_note = a.split("=", 1)[1]
+        elif a == "--cover-note":
+            i += 1
+            if i >= len(argv):
+                print("--cover-note 缺少取值", file=sys.stderr)
+                sys.exit(2)
+            cover_note = argv[i]
+        else:
+            positional.append(a)
+        i += 1
+    if theme != "auto" and theme not in THEMES:
+        print(f"未知模板: {theme}（可选: auto, {', '.join(THEMES)}）", file=sys.stderr)
+        sys.exit(2)
+    return theme, cover_note, positional
+
+
+def check_scale(pdf_path: str) -> str:
+    """事后量正文中位字号，检测整份 PDF 被 Edge 整体缩小的缺陷。
+
+    返回空字符串表示正常；非空字符串是给 stderr 的告警/失败原因。
+    不静默吞异常：pymupdf 不可用或检查失败都要显式说明，不能假装检查过。
+    """
+    try:
+        import pymupdf
+    except Exception as e:  # 旧解释器下 pymupdf 可能抛 AttributeError 而非 ImportError
+        return f"字号自检未执行：pymupdf 不可用（解释器 {sys.executable}，{e}）"
+    try:
+        doc = pymupdf.open(pdf_path)
+        sizes = []
+        for pno in range(min(6, doc.page_count)):
+            for block in doc[pno].get_text("dict")["blocks"]:
+                for line in block.get("lines", []):
+                    for span in line["spans"]:
+                        if span["text"].strip():
+                            sizes.append(round(span["size"], 1))
+        doc.close()
+    except Exception as e:
+        return f"字号自检失败：{e}"
+    if not sizes:
+        return "字号自检：未取到字号"
+    sizes.sort()
+    median = sizes[len(sizes) // 2]
+    if median < 9.0:
+        return (f"警告：正文中位字号 {median}pt（低于 9pt），整份 PDF 被缩放——"
+                f"多半有超宽元素（未渲染公式、长串、宽表）把页面撑开，请查该页")
+    return ""
+
+
 def main() -> int:
-    if len(sys.argv) < 3:
-        print("用法: build_pdf.py <输出.pdf> <md1> [md2 ...]", file=sys.stderr)
+    theme_arg, cover_note, positional = parse_args(sys.argv[1:])
+    if len(positional) < 2:
+        print("用法: build_pdf.py <输出.pdf> <md1> [md2 ...] [--theme auto|clinical|ml|general]",
+              file=sys.stderr)
         return 2
-    out_pdf = os.path.abspath(sys.argv[1])
-    md_files = [os.path.abspath(p) for p in sys.argv[2:]]
+    out_pdf = os.path.abspath(positional[0])
+    md_files = [os.path.abspath(p) for p in positional[1:]]
     for p in md_files:
         if not os.path.isfile(p):
             print(f"文件不存在: {p}", file=sys.stderr)
@@ -136,10 +231,17 @@ def main() -> int:
         print("未找到 msedge.exe，无法打印 PDF", file=sys.stderr)
         return 1
 
-    papers = []
-    for p in md_files:
-        raw = open(p, encoding="utf-8").read()
-        papers.append((get_title(raw), convert(raw)))
+    raw_texts = [open(p, encoding="utf-8").read() for p in md_files]
+    if theme_arg == "auto":
+        theme, scores = detect_theme("\n".join(raw_texts))
+        detail = ", ".join(f"{k}={v}" for k, v in scores.items())
+        print(f"主题模板: {theme}（自动判定；{detail}）")
+    else:
+        theme = theme_arg
+        print(f"主题模板: {theme}（手动指定）")
+    css = load_css(theme)
+
+    papers = [(get_title(raw), wrap_figures(convert(raw))) for raw in raw_texts]
 
     toc = "".join(
         f'<li><a href="#p{i+1}">{i+1}. {t}</a></li>' for i, (t, _) in enumerate(papers)
@@ -149,15 +251,24 @@ def main() -> int:
     )
     stem = os.path.splitext(os.path.basename(out_pdf))[0]
 
+    if len(papers) == 1:
+        cover_title = papers[0][0] or stem
+        note = cover_note or "中英逐段对照 · 图表保留"
+        cover_meta = f"{html_lib.escape(stem)}<br>{html_lib.escape(note)} · 模板 {theme}"
+    else:
+        cover_title = stem
+        note = cover_note or "中英逐段对照 · 图表保留"
+        cover_meta = f"{html_lib.escape(note)} · 共 {len(papers)} 篇<br>模板 {theme}"
+
     html = (
         "<!DOCTYPE html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n"
         f"<title>{html_lib.escape(stem)}</title>\n"
         "<link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css\">\n"
         "<script defer src=\"https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js\"></script>\n"
         "<script defer src=\"https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js\"></script>\n"
-        f"<style>{CSS}</style>\n</head>\n<body>\n"
-        f'<div class="cover"><h1>{html_lib.escape(stem)}</h1>'
-        f'<div class="meta">中英逐段对照 · 共 {len(papers)} 篇<br>公式 KaTeX · 图表保留</div></div>\n'
+        f"<style>{css}</style>\n</head>\n<body>\n"
+        f'<div class="cover"><h1>{html_lib.escape(cover_title)}</h1>'
+        f'<div class="meta">{cover_meta}</div></div>\n'
         f'<div class="toc"><h1>目录</h1><ol>{toc}</ol></div>\n'
         f"{sections}\n{SCRIPT}\n</body>\n</html>"
     )
@@ -174,16 +285,18 @@ def main() -> int:
         ],
         check=True,
     )
-    if os.path.isfile(out_pdf):
-        print(f"已生成 PDF: {out_pdf}  ({os.path.getsize(out_pdf)//1024} KB)")
-    else:
-        print("PDF 未生成", file=sys.stderr)
-        return 1
     try:
         os.remove(html_path)
     except OSError:
         pass
-    return 0
+    if os.path.isfile(out_pdf):
+        print(f"已生成 PDF: {out_pdf}  ({os.path.getsize(out_pdf)//1024} KB)")
+        msg = check_scale(out_pdf)
+        if msg:
+            print(msg, file=sys.stderr)
+        return 0
+    print("PDF 未生成", file=sys.stderr)
+    return 1
 
 
 if __name__ == "__main__":

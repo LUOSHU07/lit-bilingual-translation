@@ -1,0 +1,38 @@
+/* 计算机 / 工程模板：中性黑白灰、细线分隔，适合预印本、系统与算法论文 */
+@page { size: A4; margin: 18mm 16mm; }
+html, body { margin: 0; padding: 0; }
+body { font-family: "Segoe UI", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+       font-size: 9.8pt; line-height: 1.64; color: #1b1b1b; }
+h1 { font-size: 15pt; line-height: 1.32; font-weight: 600; color: #111111;
+     border-bottom: 1px solid #d4d4d8; padding-bottom: 5px; margin: 0 0 0.7em; }
+h2 { font-size: 11.8pt; font-weight: 600; color: #18181b; margin: 1.25em 0 0.4em;
+     border-top: 1px solid #e4e4e7; padding-top: 7px; }
+h3 { font-size: 10.6pt; font-weight: 600; color: #3f3f46; margin: 1em 0 0.3em; }
+h4 { font-size: 9.9pt; font-weight: 600; color: #52525b; margin: 0.8em 0 0.25em; }
+p { margin: 0.42em 0; text-align: justify; }
+blockquote { border-left: 2px solid #d4d4d8; background: #fafafa; margin: 0.4em 0;
+     padding: 0.32em 0.75em; color: #3f3f46; font-size: 9.6pt; }
+code { font-family: Consolas, "Courier New", monospace; font-size: 8.5pt;
+       background: #f4f4f5; padding: 0 3px; border-radius: 2px; }
+pre { background: #fafafa; border: 1px solid #e4e4e7; padding: 8px 10px;
+      font-size: 8.3pt; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 8.2pt; margin: 0.55em 0;
+        page-break-inside: avoid; }
+th, td { border: 1px solid #d4d4d8; padding: 3.2px 6px; text-align: left; vertical-align: top; }
+th { background: #f4f4f5; font-weight: 600; color: #18181b; }
+td { font-variant-numeric: tabular-nums; }
+img { max-width: 100%; height: auto; display: block; margin: 0.65em auto;
+      page-break-inside: avoid; }
+.math-display { margin: 0.6em 0; text-align: center; overflow-x: auto; max-width: 100%; }
+.katex-display, .katex { max-width: 100%; }
+.cover { text-align: center; padding-top: 110px; page-break-after: always; }
+.cover h1 { border: none; font-size: 22pt; font-weight: 600; color: #09090b; }
+.cover .meta { font-size: 10pt; color: #71717a; margin-top: 36px; line-height: 2; }
+.toc { page-break-after: always; }
+.toc ol { font-size: 10.2pt; line-height: 2.05; padding-left: 1.4em; list-style: none; }
+.toc a { color: #18181b; text-decoration: none; }
+.paper { page-break-before: always; }
+.figwrap { break-inside: avoid; page-break-inside: avoid; }
+p:has(+ table) { page-break-after: avoid; }
+h2, h3, h4 { page-break-after: avoid; }

@@ -1,0 +1,37 @@
+/* 临床 / 医学模板：淡蓝底注框 + 蓝色标题，适合病例、队列、诊断类论文 */
+@page { size: A4; margin: 17mm 15mm; }
+html, body { margin: 0; padding: 0; }
+body { font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+       font-size: 10pt; line-height: 1.62; color: #181818; }
+h1 { font-size: 16pt; line-height: 1.35; color: #123c66; border-bottom: 2px solid #2c6ea0;
+     padding-bottom: 6px; margin: 0 0 0.6em; }
+h2 { font-size: 12.5pt; color: #2c6ea0; margin: 1.1em 0 0.35em; border-left: 4px solid #2c6ea0;
+     padding-left: 8px; }
+h3 { font-size: 11pt; color: #333; margin: 0.9em 0 0.3em; }
+h4 { font-size: 10pt; color: #444; margin: 0.7em 0 0.25em; }
+p { margin: 0.45em 0; text-align: justify; }
+blockquote { border-left: 3px solid #7fa8cc; background: #f4f8fc; margin: 0.4em 0;
+     padding: 0.35em 0.8em; color: #2a4a6a; }
+code { font-family: Consolas, "Courier New", monospace; font-size: 8.6pt;
+       background: #f2f2f2; padding: 0 3px; border-radius: 3px; }
+pre { background: #f6f6f6; border: 1px solid #ddd; border-radius: 4px; padding: 8px 10px;
+      font-size: 8.4pt; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 8.4pt; margin: 0.55em 0;
+        page-break-inside: avoid; }
+th, td { border: 1px solid #c5c5c5; padding: 3.5px 6px; text-align: left; vertical-align: top; }
+th { background: #eaf1f8; font-weight: 600; }
+img { max-width: 100%; height: auto; display: block; margin: 0.6em auto;
+      page-break-inside: avoid; }
+.math-display { margin: 0.6em 0; text-align: center; overflow-x: auto; max-width: 100%; }
+.katex-display, .katex { max-width: 100%; }
+.cover { text-align: center; padding-top: 100px; page-break-after: always; }
+.cover h1 { border: none; font-size: 24pt; color: #123c66; }
+.cover .meta { font-size: 10.5pt; color: #667; margin-top: 40px; line-height: 2; }
+.toc { page-break-after: always; }
+.toc ol { font-size: 10.5pt; line-height: 2.1; padding-left: 1.4em; list-style: none; }
+.toc a { color: #123c66; text-decoration: none; }
+.paper { page-break-before: always; }
+.figwrap { break-inside: avoid; page-break-inside: avoid; }
+p:has(+ table) { page-break-after: avoid; }
+h2, h3, h4 { page-break-after: avoid; }

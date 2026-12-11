@@ -1,34 +1,43 @@
 # lit-bilingual-translation
 
-把英文论文 PDF 翻译成「中英逐段对照 + 图表保真 + 可版本化 Markdown + 可编译 PDF」的双语材料的 skill。
+把英文论文 PDF 翻译成「中英逐段对照 + 图表保真 + 可版本化 Markdown + 可编译 PDF」的双语材料，并产出结构化导读的 skill。
 
 ## 核心设计
 
 - **忠实/准确是硬底线，雅化按文体分级**：实证/数据密集 → 严格保真；理论/概念密集 → 术语对齐优先；综述/技术报告 → 适度雅化。
-- **六步流程**：判文体 → 提取文本与页面图 → 逐段翻译 → 图表处理 → 组装 Markdown → 回读校验。
-- **两条硬约束**：不增删内容、可回查原文。
+- **七步流程**：判文体与学科 → 提取文本与页面图 → 逐段翻译 → 图表处理 → 组装 Markdown → 校验交付（数字闸门 + 字号自检）→ 读懂与导读。
+- **三条硬约束**：不增删内容、可回查原文、不编造（读不出写「未解读」，推断标「推断」）。
+- **动态选图 + 模型复核**：裁图脚本不写死位图/矢量先后，按面积动态取更完整者；裁出疑似子图/缩略图时打 `⚠ 复核`，交 read_image 人工判断，不靠固定阈值下结论。
 
 ## 目录
 
 | 路径 | 说明 |
 |---|---|
-| `SKILL.md` | 主指令（触发条件、按文体分级、六步流程） |
-| `references/translation-standard.md` | v2 详细翻译规范 |
+| `SKILL.md` | 主指令（触发条件、按文体分级、七步流程、三条硬约束） |
+| `references/translation-standard.md` | 详细翻译与交付规范 |
 | `scripts/extract_pdf.py` | pdftotext + pdftoppm 提取文本与页面图 |
-| `scripts/crop_figure.py` | 从页面图裁剪单张图件 |
-| `scripts/build_pdf.py` | 多篇 Markdown → 单文件 PDF（KaTeX + 图表） |
+| `scripts/crop_figure.py` | 自动裁剪单张图件（位图/矢量动态选、兜底栏、越界夹页） |
+| `scripts/check_numbers.py` | 数字闸门：英文段 → 中文块逐段比对，漏译必须为 0 |
+| `scripts/paper_digest.py` | 导读：章节树、图/表清单、交叉引用检查、待填模板 |
+| `scripts/selftest.py` | 自检：主题判定、题注写法、交叉引用、闸门等 19 项断言 |
+| `scripts/build_pdf.py` | 多篇 Markdown → 单文件 PDF（KaTeX + 分学科模板 + 字号自检） |
+| `scripts/table_to_plot.py` | 从表格解析数据重绘图（导读用） |
 | `assets/术语表模板.md` | 跨论文术语一致性模板 |
+| `assets/templates/*.css` | clinical / ml / general 三套 PDF 版式模板 |
+| `assets/fixtures/` | selftest 样例（题注、主题、闸门） |
 | `docs/性能对比报告.md` | 性能数据与市场方案对比 |
 
 ## 性能
 
-- **脚本步骤**（提取/裁剪/编译）：合计约 2 分钟，其中 7 篇已译 Markdown 编译成 191 页 PDF 约 9.5 秒。
-- **全流程**（翻译 + 图定位裁剪 + 校验）：小时级，是主要成本。
+- **脚本步骤**（提取/裁剪/编译/闸门/导读）：分钟级。
+- **全流程**（翻译 + 图定位裁剪 + 校验 + 导读）：小时级，是主要成本。
 
 详见 [docs/性能对比报告.md](docs/性能对比报告.md)。
 
 ## 使用
 
 1. 将 `SKILL.md` 连同 `references/`、`scripts/`、`assets/` 装入 Agent 的 skill 目录。
-2. 翻译：`python scripts/extract_pdf.py <论文.pdf> <输出目录>` → 逐段翻译 → 裁剪图件 → 组装。
-3. 编译合集：`python scripts/build_pdf.py <输出.pdf> <md文件...>`。
+2. 翻译：`python scripts/extract_pdf.py <论文.pdf> <输出目录>` → 逐段翻译 → `crop_figure.py` 裁图 → 组装 Markdown。
+3. 校验：`python scripts/check_numbers.py <对照md>`（漏译必须为 0）→ `paper_digest.py <md> --out <导读md>`（无悬挂引用）。
+4. 编译：`python scripts/build_pdf.py <输出.pdf> <md文件...> [--theme auto|clinical|ml|general]`。
+5. 改脚本后：`python scripts/selftest.py`，19 项断言必须全 PASS。
