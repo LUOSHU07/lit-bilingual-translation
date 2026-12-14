@@ -166,6 +166,8 @@ def main() -> int:
         found = glued.findall(line)
         if len(found) >= 2:
             for k, i in found:
+                if re.fullmatch(r"S\d+", i, re.IGNORECASE):
+                    continue
                 if kind_of(k) == "fig":
                     if i not in figs:
                         figs.append(i)
@@ -178,9 +180,12 @@ def main() -> int:
     # 单个题注胶粘在正文行尾（…the ratio Figure 4: Ablation…）。冒号/句点后接大写词是
     # 题注的强信号：正文引用图几乎不用「Figure N:」，而是「Figure N shows / in Fig. N / (Fig. N)」。
     # 只认冒号/句点 + 空格 + 大写字母，避开「Figure 4: we plot…」这类正文冒号。
+    # 补充材料编号（S1、Table S2）不是本文主图/主表题注，跳过，交给 split_supplementary 归 S 系列。
     midcap = re.compile(rf"{KEY}\s*{ID}\s*[：:.．]\s+(?=[A-ZΑ-Ω])", re.UNICODE)
     for line in text.splitlines():
         for k, i in midcap.findall(line):
+            if re.fullmatch(r"S\d+", i, re.IGNORECASE):
+                continue
             if kind_of(k) == "fig":
                 if i not in figs:
                     figs.append(i)

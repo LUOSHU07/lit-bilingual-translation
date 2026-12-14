@@ -37,3 +37,5 @@ The semantic-divergence metric is plotted in Fig. 3 for both models.
 Fig. 2: Stability of Attack Success Rate Fig. 3: Semantic divergence score.
 
 The ablation removing each component is shown in Fig. 7. Results are plotted below. Figure 7: Ablation study results across components.
+
+The full pipeline is detailed in Fig. S1. We used a standard alignment protocol.

@@ -83,8 +83,12 @@ def drawings_bbox(page, cap_rect, prev_y: float):
         rects.append(r)
     if len(rects) < 3:
         return None
-    u = rects[0]
-    for r in rects[1:]:
+    # 并排两图共享同一 y 段（左右题注几乎同高）：优先只取与本题注 X 重叠的路径，各归其位；
+    # 若 X 重叠路径太少（跨栏整宽图，题注只占一段），回退到全部路径并集，保持原行为。
+    xover = [r for r in rects if r.x1 > cap_rect.x0 - 3 and r.x0 < cap_rect.x1 + 3]
+    src = xover if len(xover) >= 3 else rects
+    u = src[0]
+    for r in src[1:]:
         u |= r
     if u.height < 40 or u.height > 0.80 * page.rect.height:
         return None
@@ -245,9 +249,16 @@ def crop(pdf: str, outdir: str, prefix: str, max_figs: int, dpi: int, pad: bool 
             prev_y = prev_caption_y(caps_sorted, idx, cap_rect, page.rect.y0)
             # 位图、矢量两个候选都取，再动态比较，不再固定「位图优先」。
             # 位图常只是矢量大图里的一个小缩略图（如 15486 图2 的 Pointmap，79×57pt）。
-            rast_cands = [r for r in group_rects(rasters)
-                          if r.y1 > prev_y and r.y1 <= cap_rect.y0 + 20]
-            raster = max(rast_cands, key=lambda r: r.width * r.height) if rast_cands else None
+            # 位图候选：先用「未合并」的位图按 X 与题注对齐，再只合并本图的并排面板。
+            # 若先 group_rects 再选，两张并排图（各有题注）会被合成一块，导致两题注同图。
+            above = [r for r in rasters
+                     if r.y1 > prev_y and r.y1 <= cap_rect.y0 + 20]
+            if above:
+                xover = [r for r in above
+                         if r.x1 > cap_rect.x0 - 8 and r.x0 < cap_rect.x1 + 8]
+                raster = max(group_rects(xover or above), key=lambda r: r.width * r.height)
+            else:
+                raster = None
             vector = drawings_bbox(page, cap_rect, prev_y)
             rect, why = None, ""
             if raster and vector:
