@@ -175,6 +175,21 @@ def main() -> int:
                         tabs.append(i)
                         inline_tab.append(i)
 
+    # 单个题注胶粘在正文行尾（…the ratio Figure 4: Ablation…）。冒号/句点后接大写词是
+    # 题注的强信号：正文引用图几乎不用「Figure N:」，而是「Figure N shows / in Fig. N / (Fig. N)」。
+    # 只认冒号/句点 + 空格 + 大写字母，避开「Figure 4: we plot…」这类正文冒号。
+    midcap = re.compile(rf"{KEY}\s*{ID}\s*[：:.．]\s+(?=[A-ZΑ-Ω])", re.UNICODE)
+    for line in text.splitlines():
+        for k, i in midcap.findall(line):
+            if kind_of(k) == "fig":
+                if i not in figs:
+                    figs.append(i)
+                    inline_fig.append(i)
+            else:
+                if i not in tabs:
+                    tabs.append(i)
+                    inline_tab.append(i)
+
     figs = list(dict.fromkeys(figs))
     tabs = list(dict.fromkeys(tabs))
     fig_used = {i: refs["fig"].count(i) for i in set(refs["fig"])}

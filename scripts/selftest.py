@@ -61,7 +61,7 @@ def main() -> int:
     # 2) 清单核对：英文题注与中文题注
     tmp = tempfile.mkdtemp()
     try:
-        for fn, want_fig, want_tab in [("general_figcaption.md", 6, 2),
+        for fn, want_fig, want_tab in [("general_figcaption.md", 7, 2),
                                        ("general_econ.md", 0, 1),
                                        ("ml_loop.md", 1, 0),
                                        ("clinical_kd.md", 1, 1)]:
