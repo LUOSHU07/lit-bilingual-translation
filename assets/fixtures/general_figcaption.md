@@ -31,3 +31,7 @@ Table 3
 **Figure 6.** Bold period figure caption. （图 6：粗体句点式图题。）
 
 **Table 4.** Bold period table caption. （表 4：粗体句点式表题。）
+
+The semantic-divergence metric is plotted in Fig. 3 for both models.
+
+Fig. 2: Stability of Attack Success Rate Fig. 3: Semantic divergence score.

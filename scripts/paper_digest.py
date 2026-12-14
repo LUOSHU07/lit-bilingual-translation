@@ -159,6 +159,22 @@ def main() -> int:
                 bucket.append(num)
                 inline.append(num)
 
+    # 并排图的题注会被挤进同一行（Fig. 2: … Fig. 3: …）；同一条提取行里出现 ≥2 个
+    # 题注样式时，把它们都算题注。单个冒号式仍不恢复，避免把「as shown in Fig. 3: …」当题注。
+    glued = re.compile(rf"{KEY}\s*{ID}\s*[：:|｜]", re.UNICODE)
+    for line in text.splitlines():
+        found = glued.findall(line)
+        if len(found) >= 2:
+            for k, i in found:
+                if kind_of(k) == "fig":
+                    if i not in figs:
+                        figs.append(i)
+                        inline_fig.append(i)
+                else:
+                    if i not in tabs:
+                        tabs.append(i)
+                        inline_tab.append(i)
+
     figs = list(dict.fromkeys(figs))
     tabs = list(dict.fromkeys(tabs))
     fig_used = {i: refs["fig"].count(i) for i in set(refs["fig"])}
