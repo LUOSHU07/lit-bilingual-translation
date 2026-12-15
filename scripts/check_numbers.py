@@ -26,9 +26,11 @@ NUM = re.compile(r"(?<![A-Za-z])\d*\.?\d+%?")
 # 这类数字随译法而变（「top-1」可译成「最优一项」），两侧一律不计，避免假漏译。
 IDENT_NUM = re.compile(r"[A-Za-z]\s*[-\u2010\u2011\u2013\u2014\u2212]\s*(?=\d*\.?\d+)")
 SKIP_PREFIX = ("#", "|", "!", "---", "**图", "**表", "![", ">[")
+# 元数据行（**链接**：、**DOI**：、**出处**：…）不进数字比对，URL/DOI 里的数字不算正文数字
+META_LINE = re.compile(r"^\*\*[^*]+\*\*[：:]")
 
 
-RANGE_RE = re.compile(r"(\d+)%?\s*[\u2013\u2014-]\s*(\d+)(%?)")
+RANGE_RE = re.compile(r"(\d+)(%?)\s*[\u2013\u2014-]\s*(\d+)(%?)")
 
 
 def strip_thousands(s: str) -> str:
@@ -36,8 +38,12 @@ def strip_thousands(s: str) -> str:
 
 
 def normalize_ranges(s: str) -> str:
-    """把「25–30%」统一成「25%–30%」，免得区间里百分号写法不同被判成漏译。"""
-    return RANGE_RE.sub(lambda m: f"{m.group(1)}%–{m.group(2)}%", s)
+    """把「25–30%」统一成「25%–30%」；无 % 的区间（0–4）原样保留，不臆造百分号。"""
+    def _repl(m):
+        if m.group(2) or m.group(4):
+            return f"{m.group(1)}%–{m.group(3)}%"
+        return f"{m.group(1)}–{m.group(3)}"
+    return RANGE_RE.sub(_repl, s)
 
 
 def norm_num(tok: str) -> str:
@@ -50,10 +56,20 @@ def norm_num(tok: str) -> str:
     return t
 
 
+# 图/表/算法编号（Figure 1 / Fig. 1 / 图 1 / Table 2 / 表 2 / Algorithm 1 / Eq. 4）
+# 是标签不是数据，两侧都不比对，避免「图 1（Fig. 1）」双语写法重复计数
+REF_NUM = re.compile(
+    r"(?:Figure|FIGURE|Fig\.?|FIG\.?|图|Table|TABLE|Tab\.?|表|Algorithm|算法|Eq\.?|Equation)"
+    r"\s*([0-9]+|[IVX]{1,4}|[A-Z](?:\.[0-9]+)?)",
+    re.UNICODE)
+
+
 def find_numbers(s: str) -> list:
-    """取数字令牌，跳过术语型编号（top-1 / N-1 / GPT-4）。"""
+    """取数字令牌，跳过术语型编号（top-1 / N-1 / GPT-4）与图/表/算法编号。"""
     spans = {m.end() for m in IDENT_NUM.finditer(s)}
-    return [m.group(0) for m in NUM.finditer(s) if m.start() not in spans]
+    ref_spans = {m.start(1) for m in REF_NUM.finditer(s)}
+    return [m.group(0) for m in NUM.finditer(s)
+            if m.start() not in spans and m.start() not in ref_spans]
 
 
 def numbers(s: str) -> Counter:
@@ -64,7 +80,7 @@ def load_pairs(md: str) -> list:
     pairs, cur = [], None
     for ln in md.splitlines():
         s = ln.strip()
-        if not s or s.startswith(SKIP_PREFIX):
+        if not s or s.startswith(SKIP_PREFIX) or META_LINE.match(s):
             continue
         if s.startswith(">"):
             if cur:

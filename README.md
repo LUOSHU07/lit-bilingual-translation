@@ -34,6 +34,12 @@
 
 详见 [docs/性能对比报告.md](docs/性能对比报告.md)。
 
+## 依赖
+
+- **Python 包**：`markdown`、`pymupdf`（自动裁图 + 字号自检）、`matplotlib` + `numpy`（表格重绘）、`Pillow`（兜底图标注）
+- **系统**：`pdftotext` / `pdftoppm`（Poppler）、Edge（`msedge.exe`，打印 PDF）
+- **联网**：KaTeX 公式渲染走 CDN，离线时公式显示为源码
+
 ## 使用
 
 1. 将 `SKILL.md` 连同 `references/`、`scripts/`、`assets/` 装入 Agent 的 skill 目录。

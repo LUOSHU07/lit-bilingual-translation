@@ -86,6 +86,7 @@ def main() -> int:
     ap.add_argument("--metric", required=True)
     ap.add_argument("--out", default="")
     ap.add_argument("--ylabel", default="")
+    ap.add_argument("--xlabel", default="", help="横轴标签，缺省不写（旧版写死「训练 token（B）」）")
     ap.add_argument("--title", default="")
     ap.add_argument("--preview", action="store_true")
     ap.add_argument("--exact", action="store_true", help="指标列须完全等于 --metric")
@@ -148,7 +149,7 @@ def main() -> int:
     for i, (name, ys) in enumerate(series):
         ax.plot(xs, ys, marker="o", markersize=4.5, linewidth=1.7,
                 color=color_for(name, i), label=name)
-    ax.set_xlabel(f"训练 token（B）")
+    ax.set_xlabel(a.xlabel) if a.xlabel else None
     ax.set_ylabel(a.ylabel or a.metric)
     if a.title:
         ax.set_title(a.title, fontsize=10.5, loc="left")
