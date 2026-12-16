@@ -11,6 +11,7 @@
 
 全部通过返回 0，任一失败返回 1。
 """
+import json
 import os
 import re
 import shutil
@@ -104,6 +105,20 @@ def main() -> int:
             "> 效应为 $\\delta = A_{\\text{拉丁}} - A_{\\text{母语}}$，共 10,000 次迭代。\n")
         code, _ = run("check_numbers.py", [math_doc])
         check("公式段与千分位处理", code == 0, f"退出码 {code}")
+
+        # 7) 论证框架图：spec -> PNG（含跳序边，验证不报错且有产物）
+        spec = os.path.join(tmp, "g.json")
+        open(spec, "w", encoding="utf-8").write(json.dumps({
+            "title": "测试框架",
+            "nodes": [{"label": "问题", "text": "测试问题。"},
+                      {"label": "方法", "text": "测试方法。"},
+                      {"label": "结论", "text": "测试结论。"}],
+            "edges": [[0, 1], [1, 2], [0, 2]],
+        }, ensure_ascii=False))
+        png = os.path.join(tmp, "g.png")
+        code, out = run("guide_diagram.py", [spec, png, "--theme", "ml"])
+        check("框架图生成", code == 0 and os.path.isfile(png) and os.path.getsize(png) > 1000,
+              f"退出码 {code} {out[:100]}")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
