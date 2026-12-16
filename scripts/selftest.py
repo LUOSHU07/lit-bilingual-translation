@@ -93,7 +93,11 @@ def main() -> int:
         check("术语编号不报警", code == 0 and "漏译（英文有、中文缺）：0" in out
               and "中文多出数字：0 段" in out, out[:120])
 
-        # 5) 公式段跳过不报错
+        # 5) 复数图/表编号（Tables 11 and 12 / Figures 1, 2, and 3）两侧对称，不产生假漏译
+        code, out = run("check_numbers.py", [os.path.join(FIX, "plural_refs.md")])
+        check("复数图/表编号对称", code == 0 and "漏译（英文有、中文缺）：0" in out, out[:120])
+
+        # 6) 公式段跳过不报错
         math_doc = os.path.join(tmp, "math.md")
         open(math_doc, "w", encoding="utf-8").write(
             "The effect is $\\delta = A_{\\text{Roman}} - A_{\\text{Native}}$ with 10,000 iterations.\n\n"

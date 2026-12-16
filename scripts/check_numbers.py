@@ -57,19 +57,28 @@ def norm_num(tok: str) -> str:
 
 
 # 图/表/算法编号（Figure 1 / Fig. 1 / 图 1 / Table 2 / 表 2 / Algorithm 1 / Eq. 4）
-# 是标签不是数据，两侧都不比对，避免「图 1（Fig. 1）」双语写法重复计数
+# 是标签不是数据，两侧都不比对，避免「图 1（Fig. 1）」双语写法重复计数。
+# 必须带复数与连词列表：英文常写「Tables 11 and 12」「Figures 1, 2, and 3」，
+# 若只认单数或只认一个编号，英文侧「Tables 11 and 12」里的 12 会被当数据数字、
+# 中文侧「表 12」被当标签，两边不对称造成假漏译。整段匹配后按跨度整体排除。
+# 编号令牌：数字 / 罗马数字 / 单个大写字母（A、S1、A.1 这类附录编号）。
+# [A-Z] 必须带 (?![A-Za-z])，否则「Tables 11 and 12, Figures 1…」里的 F 会被
+# 当成裸字母编号吞掉，导致后面的 1、2、3 落出匹配范围、被当数据数字。
+_NUM = r"(?:[0-9]+|[IVX]{1,4}|[A-Z](?![A-Za-z])(?:\.[0-9]+|[0-9]+)?)"
 REF_NUM = re.compile(
-    r"(?:Figure|FIGURE|Fig\.?|FIG\.?|图|Table|TABLE|Tab\.?|表|Algorithm|算法|Eq\.?|Equation)"
-    r"\s*([0-9]+|[IVX]{1,4}|[A-Z](?:\.[0-9]+)?)",
+    r"(?:Figures?|FIGURES?|Figs?\.?|FIGS?\.?|图|Tables?|TABLES?|Tabs?\.?|表|Algorithms?|算法|Eqs?\.?|Equations?)"
+    r"\s*" + _NUM +
+    r"(?:(?:\s*(?:[,、&–—-]|and)\s*)+" + _NUM + r")*",
     re.UNICODE)
 
 
 def find_numbers(s: str) -> list:
     """取数字令牌，跳过术语型编号（top-1 / N-1 / GPT-4）与图/表/算法编号。"""
     spans = {m.end() for m in IDENT_NUM.finditer(s)}
-    ref_spans = {m.start(1) for m in REF_NUM.finditer(s)}
+    ref_blocks = [(m.start(), m.end()) for m in REF_NUM.finditer(s)]
     return [m.group(0) for m in NUM.finditer(s)
-            if m.start() not in spans and m.start() not in ref_spans]
+            if m.start() not in spans
+            and not any(b0 <= m.start() < b1 for b0, b1 in ref_blocks)]
 
 
 def numbers(s: str) -> Counter:
@@ -80,6 +89,11 @@ def load_pairs(md: str) -> list:
     pairs, cur = [], None
     for ln in md.splitlines():
         s = ln.strip()
+        if s.startswith("# "):
+            # 一级标题（论文题名）断开上一段：前置「读懂本文」一页导读里的列表行
+            # 若不在这里清掉，会误配到标题后的第一个 > 引用块，制造假漏译。
+            cur = None
+            continue
         if not s or s.startswith(SKIP_PREFIX) or META_LINE.match(s):
             continue
         if s.startswith(">"):
