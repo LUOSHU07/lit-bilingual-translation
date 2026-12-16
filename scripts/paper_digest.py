@@ -16,7 +16,8 @@ import sys
 
 # 罗马数字分支也要 (?![A-Za-z])：否则「视图 View」会被读成「图 V」
 ID = r"([IVX]{1,4}(?![A-Za-z])|[A-Z](?![A-Za-z])(?:\.[0-9]+|[0-9]+)?|[0-9]+(?:\.[0-9]+)?)"
-KEY = r"(图|Figures?|FIGURES?|Figs?\.?|FIGS?\.?|Tables?|TABLES?|Tabs?\.?|TABS?\.?|表)"
+# 中文「表」要排除词语里的用法（发表/代表/列表/图表…），否则「在线发表 2026-04-22」会被读成表 2026、04、22
+KEY = r"(图|Figures?|FIGURES?|Figs?\.?|FIGS?\.?|Tables?|TABLES?|Tabs?\.?|TABS?\.?|(?<![发代列图报年仪手外电量价目钟])表)"
 # 题注分隔：冒号/全角括号、句点+空格、竖线，或空格后接大写字母、希腊字母、数字、左括号（如「Figure 5 ηmax…」），
 # 或「空格 + 左括号」（Figure 3 (a)…）。半角括号紧贴编号（Fig.3(a) summarises…）是正文引用，不算题注。
 CAP_HEAD = re.compile(
@@ -25,11 +26,48 @@ CAP_HEAD = re.compile(
     rf"|\s+(?=[A-ZΑ-Ωα-ω0-9(（])|\s+[a-z]\s*[.．])",
     re.UNICODE)
 REF_ANY = re.compile(rf"{KEY}\s*{ID}", re.UNICODE)
-# 列表式引用：「Table I and II」「Figures 1 and 2」「Tables 1, 2, and 3」「Figures 1–3」。
-# 只认单数 REF_ANY 会把「Table I and II」里的 II 漏掉，误报「表 II 从未被引用」。
-REF_LIST = re.compile(
-    rf"{KEY}\s*{ID}(?:(?:\s*(?:[,、&–—-]|and)\s*)+{ID})*", re.UNICODE)
+# 列表续项：「, 2」「and 2」「–3」之类。逗号续项要过守门（见 iter_refs），
+# 否则「Figure 6, 79.6% of …」会把 79.6 当图号、「Table 12, 64 distinct…」把 64 当表号。
+_SEP_ID = re.compile(rf"\s*(?:,\s*and\b|and\b|&|,|、|–|—|-)\s*{ID}", re.UNICODE)
 MAX_CAP_LEN = 160
+
+
+def iter_refs(line: str):
+    """产出 (kind, id)：单条引用 + and/逗号/区间列表（Table I and II、Figures 1, 2, and 3、Figures 1–3）。
+
+    逗号续项只在后面跟编号式结尾（标点/行尾）时才收；后接 % 或小写词的按正文打断，
+    例如「Figure 6, 79.6% of …」「Table 2, S hardly changes…」。
+    """
+    pos = 0
+    while True:
+        m = REF_ANY.search(line, pos)
+        if not m:
+            break
+        kind = kind_of(m.group(1))
+        seq = [m.group(2)]
+        end = m.end()
+        while True:
+            s = _SEP_ID.match(line, end)
+            if not s:
+                break
+            tok = s.group(0)
+            if "and" not in tok and ("," in tok or "、" in tok):
+                tail = line[s.end():s.end() + 12]
+                if tail.startswith("%") or tail.startswith("％") or re.match(r"\s+[a-z]", tail):
+                    break
+                if "." in s.group(1):
+                    break
+            seq.append(s.group(1))
+            end = s.end()
+        for i in seq:
+            yield kind, i
+        # 区间展开（Figures 1–3），免得中间的号被报「从未被引用」
+        for a0, b0 in re.findall(r"(\d+)\s*[–—-]\s*(\d+)", line[m.start():end]):
+            a0, b0 = int(a0), int(b0)
+            if 0 < b0 - a0 <= 12:
+                for n in range(a0, b0 + 1):
+                    yield kind, str(n)
+        pos = max(end, m.end())
 
 TEMPLATE = """
 ## 一句话结论
@@ -151,16 +189,8 @@ def main() -> int:
         if cap:
             (figs if cap[0] == "fig" else tabs).append(cap[1])
             continue
-        for m in REF_LIST.finditer(line):
-            kind = kind_of(m.group(1))
-            ids = re.findall(ID, m.group(0))
-            # 「Figures 1–3」把区间展开，免得中间号被报「从未被引用」
-            for a0, b0 in re.findall(r"(\d+)\s*[–—-]\s*(\d+)", m.group(0)):
-                a0, b0 = int(a0), int(b0)
-                if 0 < b0 - a0 <= 12:
-                    ids += [str(n) for n in range(a0, b0 + 1)]
-            for i in ids:
-                refs[kind].append(i)
+        for kind, i in iter_refs(line):
+            refs[kind].append(i)
 
     # 两栏 PDF 的纯文本提取会把题注挤到行中间；先按竖线式题注（Figure 2 | …）补一次，
     # 这种写法在正文里几乎不会出现，误报风险低。冒号式不做行内恢复，避免把引用当题注。
