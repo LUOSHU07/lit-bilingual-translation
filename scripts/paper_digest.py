@@ -14,12 +14,21 @@ import os
 import re
 import sys
 
-ID = r"([IVX]{1,4}|[A-Z](?![A-Za-z])(?:\.[0-9]+|[0-9]+)?|[0-9]+(?:\.[0-9]+)?)"
+# 罗马数字分支也要 (?![A-Za-z])：否则「视图 View」会被读成「图 V」
+ID = r"([IVX]{1,4}(?![A-Za-z])|[A-Z](?![A-Za-z])(?:\.[0-9]+|[0-9]+)?|[0-9]+(?:\.[0-9]+)?)"
 KEY = r"(图|Figures?|FIGURES?|Figs?\.?|FIGS?\.?|Tables?|TABLES?|Tabs?\.?|TABS?\.?|表)"
-# 题注分隔：冒号/括号、句点+空格，或空格后接大写字母、希腊字母、数字、左括号（如「Figure 5 ηmax…」）
-CAP_HEAD = re.compile(rf"^\*{{0,2}}\s*{KEY}\s*{ID}\s*([：:（(]|\*{{0,2}}[.．]\*{{0,2}}\s|[|｜]|\s+(?=[A-ZΑ-Ωα-ω0-9(（])|\s+[a-z]\s*[.．])",
-                      re.UNICODE)
+# 题注分隔：冒号/全角括号、句点+空格、竖线，或空格后接大写字母、希腊字母、数字、左括号（如「Figure 5 ηmax…」），
+# 或「空格 + 左括号」（Figure 3 (a)…）。半角括号紧贴编号（Fig.3(a) summarises…）是正文引用，不算题注。
+CAP_HEAD = re.compile(
+    rf"^\*{{0,2}}\s*{KEY}\s*{ID}"
+    rf"(\s*[：:（]|\s+[(（]|\s*\*{{0,2}}[.．]\*{{0,2}}\s|[|｜]"
+    rf"|\s+(?=[A-ZΑ-Ωα-ω0-9(（])|\s+[a-z]\s*[.．])",
+    re.UNICODE)
 REF_ANY = re.compile(rf"{KEY}\s*{ID}", re.UNICODE)
+# 列表式引用：「Table I and II」「Figures 1 and 2」「Tables 1, 2, and 3」「Figures 1–3」。
+# 只认单数 REF_ANY 会把「Table I and II」里的 II 漏掉，误报「表 II 从未被引用」。
+REF_LIST = re.compile(
+    rf"{KEY}\s*{ID}(?:(?:\s*(?:[,、&–—-]|and)\s*)+{ID})*", re.UNICODE)
 MAX_CAP_LEN = 160
 
 TEMPLATE = """
@@ -142,8 +151,16 @@ def main() -> int:
         if cap:
             (figs if cap[0] == "fig" else tabs).append(cap[1])
             continue
-        for m in REF_ANY.finditer(line):
-            refs[kind_of(m.group(1))].append(m.group(2))
+        for m in REF_LIST.finditer(line):
+            kind = kind_of(m.group(1))
+            ids = re.findall(ID, m.group(0))
+            # 「Figures 1–3」把区间展开，免得中间号被报「从未被引用」
+            for a0, b0 in re.findall(r"(\d+)\s*[–—-]\s*(\d+)", m.group(0)):
+                a0, b0 = int(a0), int(b0)
+                if 0 < b0 - a0 <= 12:
+                    ids += [str(n) for n in range(a0, b0 + 1)]
+            for i in ids:
+                refs[kind].append(i)
 
     # 两栏 PDF 的纯文本提取会把题注挤到行中间；先按竖线式题注（Figure 2 | …）补一次，
     # 这种写法在正文里几乎不会出现，误报风险低。冒号式不做行内恢复，避免把引用当题注。

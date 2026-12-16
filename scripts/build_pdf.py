@@ -87,13 +87,20 @@ def load_css(theme: str) -> str:
 
 
 def convert(text: str) -> str:
+    """Markdown -> HTML。公式（$$…$$ 与行内 $…$）先整体藏起来，避免下划线被当作斜体。"""
     maths = []
 
-    def stash(m: "re.Match") -> str:
-        maths.append(m.group(0))
-        return f"{MATH_MARK}{len(maths) - 1}{MATH_MARK}"
+    def stash(tag: str, cls: str):
+        def _repl(m: "re.Match") -> str:
+            maths.append((tag, cls, m.group(0)))
+            return f"{MATH_MARK}{len(maths) - 1}{MATH_MARK}"
+        return _repl
 
-    text = re.sub(r"\$\$[^$]+?\$\$", stash, text, flags=re.S)
+    # 块级公式先藏（可跨行）
+    text = re.sub(r"\$\$[^$]+?\$\$", stash("div", "math-display"), text, flags=re.S)
+    # 行内公式 $…$：不跨行，避免把两处货币符号/孤立 $ 配成一对
+    text = re.sub(r"(?<!\$)\$(?!\$)([^$\n]+?)(?<!\$)\$(?!\$)",
+                  stash("span", "math-inline"), text)
     # 图片绝对路径 -> 相对 figures/
     text = re.sub(r"[A-Za-z]:/[^)]*/figures/", "figures/", text)
 
@@ -106,10 +113,10 @@ def convert(text: str) -> str:
             "markdown.extensions.attr_list",
         ],
     )
-    for i, m in enumerate(maths):
+    for i, (tag, cls, code) in enumerate(maths):
         body = body.replace(
             f"{MATH_MARK}{i}{MATH_MARK}",
-            f'<div class="math-display">{html_lib.escape(m)}</div>',
+            f'<{tag} class="{cls}">{html_lib.escape(code)}</{tag}>',
         )
     return body
 

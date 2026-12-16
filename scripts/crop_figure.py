@@ -117,6 +117,9 @@ def drawings_bbox(page, cap_rect, prev_y: float):
     r.y0 = max(r.y0, 0)
     r.x1 = min(r.x1, page.rect.width)
     r.y1 = min(r.y1, page.rect.height)
+    # 竖向 +6 留白会把题注首行切进图里（如 15364 图 2 底部残留半行题注），
+    # 题注上沿留 1pt 缝，宁少 1pt 也不带半行字。
+    r.y1 = min(r.y1, cap_rect.y0 - 1)
     return r
 
 

@@ -82,6 +82,22 @@ def main() -> int:
             dangling = re.search(r"找不到图题：(.+)", text).group(1)
             check(f"交叉引用 {fn}: 无悬挂", dangling.strip() == "无", dangling)
 
+        # 2b) 列表式引用（Figures 1 and 2 / Tables 1 and 2）与「视图 View」干扰词
+        out = os.path.join(tmp, "d2.md")
+        run("paper_digest.py", [os.path.join(FIX, "digest_refs.md"), "--out", out])
+        t2 = load(out)
+        ok = (re.search(r"- 图 (\d+) 张", t2).group(1) == "2"
+              and re.search(r"- 表 (\d+) 张", t2).group(1) == "2"
+              and re.search(r"找不到图题：(.+)", t2).group(1).strip() == "无"
+              and re.search(r"找不到表题：(.+)", t2).group(1).strip() == "无"
+              and re.search(r"有图题但正文从未引用：(.+)", t2).group(1).strip() == "无"
+              and re.search(r"有表题但正文从未引用：(.+)", t2).group(1).strip() == "无")
+        check("列表引用与干扰词", ok, t2[:200])
+
+        # 2c) 行内公式保护：$…$ 里的下划线不得被 Markdown 当斜体
+        html = bp.convert("相似度 $d_{\\mathrm{L2}}^2 = \\lVert f(u)-f(v) \\rVert_2^2$ 见正文。")
+        check("行内公式保护", "math-inline" in html and "<em>" not in html, html[:160])
+
         # 3) 数字闸门：正常稿通过
         for fn, _ in CASES:
             code, _ = run("check_numbers.py", [os.path.join(FIX, fn)])
