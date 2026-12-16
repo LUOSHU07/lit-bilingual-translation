@@ -58,6 +58,11 @@ def main() -> int:
     for fn, want in CASES:
         got, scores = bp.detect_theme(load(os.path.join(FIX, fn)))
         check(f"主题判定 {fn} → {want}", got == want, f"实得 {got} {scores}")
+    # 模型主题标注优先：md 顶部的 <!-- theme: … --> 要被读到；没有标注返回空串
+    check("主题标注读取",
+          bp.theme_from_mark("<!-- theme: Clinical -->\n\n## 读懂本文") == "clinical"
+          and bp.theme_from_mark("没有标注的正文") == "",
+          "theme_from_mark 判定不符合预期")
 
     # 2) 清单核对：英文题注与中文题注
     tmp = tempfile.mkdtemp()

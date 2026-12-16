@@ -55,6 +55,17 @@ KEYWORDS = {
 }
 
 
+# 模型判定优先：翻译时模型按文章类别（学科/期刊/内容）把主题写进 md 顶部注释，
+# build_pdf 优先读它；关键词打分只在没有标注时兜底（医学论文常因通用词被误判 general）。
+THEME_MARK = re.compile(r"<!--\s*theme\s*[:：]\s*(clinical|ml|general)\s*-->", re.I)
+
+
+def theme_from_mark(text: str) -> str:
+    """取 md 顶部模型写入的主题标注；没有则返回空字符串。"""
+    m = THEME_MARK.search(text)
+    return m.group(1).lower() if m else ""
+
+
 def detect_theme(text: str) -> tuple:
     """返回 (主题, 各主题得分)。得分不足或差距不明显时退回通用模板。"""
     low = text.lower()
@@ -233,9 +244,14 @@ def main() -> int:
 
     raw_texts = [open(p, encoding="utf-8").read() for p in md_files]
     if theme_arg == "auto":
-        theme, scores = detect_theme("\n".join(raw_texts))
-        detail = ", ".join(f"{k}={v}" for k, v in scores.items())
-        print(f"主题模板: {theme}（自动判定；{detail}）")
+        marked = theme_from_mark("\n".join(raw_texts))
+        if marked:
+            theme = marked
+            print(f"主题模板: {theme}（模型判定，来自 md 标注 <!-- theme: {marked} -->）")
+        else:
+            theme, scores = detect_theme("\n".join(raw_texts))
+            detail = ", ".join(f"{k}={v}" for k, v in scores.items())
+            print(f"主题模板: {theme}（关键词兜底判定；{detail}；建议在 md 顶部加 <!-- theme: … -->）")
     else:
         theme = theme_arg
         print(f"主题模板: {theme}（手动指定）")

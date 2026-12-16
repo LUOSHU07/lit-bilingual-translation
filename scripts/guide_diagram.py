@@ -40,6 +40,10 @@ def wrap_cn(text: str, n: int) -> list:
         j = min(i + n, L)
         while j < L and text[j] in no_head:  # 标点跟着上一行走，不单独起行
             j += 1
+        # 别把 ASCII 数字/字母串（21、27B、4.2 这类）拦腰折断
+        while j < L and text[j - 1].isascii() and text[j - 1].isalnum() \
+                and text[j].isascii() and text[j].isalnum():
+            j += 1
         out.append(text[i:j])
         i = j
     return out or [""]
