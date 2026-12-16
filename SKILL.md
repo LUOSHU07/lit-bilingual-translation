@@ -94,7 +94,7 @@ python scripts/extract_pdf.py <pdf路径> <输出目录>
 - 需要 PDF 时：`python scripts/build_pdf.py <输出.pdf> <md文件...> [--theme auto|clinical|ml|general]`；`--list-themes` 查看可用模板。默认 `auto`：优先读 md 顶部的 `<!-- theme: … -->` 模型标注，无标注才退回关键词兜底；`--theme` 显式指定优先级最高。
 - **编译后自动量字号**：正文中位字号低于 9pt 就说明有超宽元素（未渲染完的 TeX、长串、宽表）把页面撑开，Edge 于是把整份文档统一缩小——不是版式偏好，是缺陷。脚本会报警，此时回去限宽重编，不许直接交付。多篇合集尤其要查：单篇 10pt、合起来 6.7pt 这种情况看不出内容丢字，只看出页数变少。
 - 模板存于 `assets/templates/*.css`，脚本只负责组装与打印；改版式改 CSS，不要把颜色写回脚本。三套模板都带 `overflow-wrap: break-word` 与公式限宽，别删。
-- **改了任何脚本先跑自检**：`python scripts/selftest.py`，19 项断言必须全 PASS（主题判定四类、中英英三种题注写法、交叉引用、闸门拦截、术语编号不报警）。样例在 `assets/fixtures/`，新增题注样式先补样例再改正则。
+- **改了任何脚本先跑自检**：`python scripts/selftest.py`，25 项断言必须全 PASS（主题判定四类、中英英三种题注写法、交叉引用、闸门拦截、术语编号不报警）。样例在 `assets/fixtures/`，新增题注样式先补样例再改正则。
 - 报告：写了哪些文件、裁了几张图、转了几张表、未完成项及原因。
 
 ## 第七步：读懂与导读（不止于翻译）

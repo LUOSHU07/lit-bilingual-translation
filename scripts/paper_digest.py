@@ -227,10 +227,13 @@ def main() -> int:
     # 单个题注胶粘在正文行尾（…the ratio Figure 4: Ablation…）。冒号/句点后接大写词是
     # 题注的强信号：正文引用图几乎不用「Figure N:」，而是「Figure N shows / in Fig. N / (Fig. N)」。
     # 只认冒号/句点 + 空格 + 大写字母，避开「Figure 4: we plot…」这类正文冒号。
+    # 句点式另要求 KEY 与编号间有空格：正文「in Table1. It can be seen…」里紧贴的 Table1.
+    # 是引用不是题注，否则会凭空多出一条表 1。
     # 补充材料编号（S1、Table S2）不是本文主图/主表题注，跳过，交给 split_supplementary 归 S 系列。
-    midcap = re.compile(rf"{KEY}\s*{ID}\s*[：:.．]\s+(?=[A-ZΑ-Ω])", re.UNICODE)
+    midcap_colon = re.compile(rf"{KEY}\s*{ID}\s*[：:]\s+(?=[A-ZΑ-Ω])", re.UNICODE)
+    midcap_dot = re.compile(rf"{KEY}\s+{ID}\s*[.．]\s+(?=[A-ZΑ-Ω])", re.UNICODE)
     for line in text.splitlines():
-        for k, i in midcap.findall(line):
+        for k, i in midcap_colon.findall(line) + midcap_dot.findall(line):
             if re.fullmatch(r"S\d+", i, re.IGNORECASE):
                 continue
             if kind_of(k) == "fig":
