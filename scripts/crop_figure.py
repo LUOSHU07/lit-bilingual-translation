@@ -19,10 +19,13 @@ except ImportError:  # 兼容旧包名
     import fitz as pymupdf
 
 # 编号后必须是冒号/句点、行尾，或「空格 + 大写/希腊字母/数字」开头的题注正文；
-# 「Figure 1A shows…」「Figure 3a shows…」这类紧接字母的正文引用不算题注
+# 「Figure 1A shows…」「Figure 3a shows…」这类紧接字母的正文引用不算题注。
+# 另认「Fig. 9 a. Estimated…」这种编号后带子图字母（字母 + 空格 + 句点 + 大写）的题注：
+# 必须「空格 + 单个小写字母 + 句点 + 空格 + 大写开头」，正文里的「Fig. 3a shows」不满足。
 CAP = re.compile(
     r"^(?:Figure|FIGURE|FIG|Fig|FIG\.|Fig\.|图)\s*([0-9]+|[A-Z](?![A-Za-z])(?:\.[0-9]+|[0-9]+)?)"
-    r"(?=[：:.|｜]|\s*[|｜]|\s+[A-ZΑ-Ω0-9(（]|\s*$)", re.UNICODE)
+    r"(?=[：:.|｜]|\s*[|｜]|\s+[A-ZΑ-Ω0-9(（]|\s*$"
+    r"|\s+[a-z](?![A-Za-z])\s*[.．]\s+[A-ZΑ-Ω0-9(（])", re.UNICODE)
 
 
 def group_rects(rects, hgap: float = 45) -> list:

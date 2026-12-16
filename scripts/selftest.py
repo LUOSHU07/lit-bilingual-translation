@@ -119,6 +119,16 @@ def main() -> int:
         code, out = run("guide_diagram.py", [spec, png, "--theme", "ml"])
         check("框架图生成", code == 0 and os.path.isfile(png) and os.path.getsize(png) > 1000,
               f"退出码 {code} {out[:100]}")
+
+        # 8) 裁图题注正则：子图字母式题注（Fig. 9 a. Estimated…）要认，
+        #    正文行内引用（Figure 3a shows… / Figure 1A shows…）不认
+        spec = importlib.util.spec_from_file_location("cf", os.path.join(HERE, "crop_figure.py"))
+        cf = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cf)
+        ok = (bool(cf.CAP.match("Fig. 9 a. Estimated Marginal Means of frequency mean"))
+              and not cf.CAP.match("Fig. 3a shows the results.")
+              and not cf.CAP.match("Figure 1A shows the architecture"))
+        check("题注正则（子图字母）", ok, "CAP 判定不符合预期")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
