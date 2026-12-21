@@ -14,6 +14,7 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 import markdown
 import markdown.util
@@ -138,17 +139,36 @@ def get_title(text: str) -> str:
 
 
 def find_edge() -> str:
+    """探测 Edge / Chrome 可执行文件（Windows / macOS / Linux）。
+
+    优先环境变量 EDGE_PATH / CHROME_PATH / BROWSER，其次常见安装路径与 PATH。
+    """
+    for var in ("EDGE_PATH", "CHROME_PATH", "BROWSER"):
+        p = os.environ.get(var)
+        if p and os.path.isfile(p):
+            return p
     candidates = [
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
     ]
     for c in candidates:
         if os.path.isfile(c):
             return c
+    names = (
+        ["msedge.exe", "chrome.exe"]
+        if os.name == "nt"
+        else ["microsoft-edge", "google-chrome", "google-chrome-stable", "chromium", "chromium-browser"]
+    )
     for d in os.environ.get("PATH", "").split(os.pathsep):
-        p = os.path.join(d, "msedge.exe")
-        if os.path.isfile(p):
-            return p
+        for n in names:
+            p = os.path.join(d, n)
+            if os.path.isfile(p):
+                return p
     return ""
 
 
@@ -246,7 +266,7 @@ def main() -> int:
 
     edge = find_edge()
     if not edge:
-        print("未找到 msedge.exe，无法打印 PDF", file=sys.stderr)
+        print("未找到 Edge/Chrome，无法打印 PDF（可设 EDGE_PATH 或 CHROME_PATH 指向浏览器）", file=sys.stderr)
         return 1
 
     raw_texts = [open(p, encoding="utf-8").read() for p in md_files]
@@ -300,7 +320,7 @@ def main() -> int:
     html_path = os.path.join(os.path.dirname(md_files[0]), f".{stem}.build.html")
     open(html_path, "w", encoding="utf-8").write(html)
 
-    url = "file:///" + html_path.replace("\\", "/").replace(" ", "%20")
+    url = Path(html_path).resolve().as_uri()
     subprocess.run(
         [
             edge, "--headless", "--disable-gpu", "--no-pdf-header-footer",
