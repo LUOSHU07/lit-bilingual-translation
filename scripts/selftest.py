@@ -20,6 +20,12 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+# Windows GBK 控制台下，含替换字符（U+FFFD）的检查详情会让 print 抛 UnicodeEncodeError，
+# 导致自检在默认终端里无法跑完；统一改为 UTF-8 输出并放宽非法字符。
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
 FIX = os.path.join(os.path.dirname(HERE), "assets", "fixtures")
 
 CASES = [
@@ -43,8 +49,13 @@ def load(path: str) -> str:
 
 
 def run(script: str, args: list) -> tuple:
+    # 子进程统一按 UTF-8 输出，与下方 encoding="utf-8" 解码对齐；
+    # 否则 Windows 默认 GBK 控制台里子进程打印的是 GBK 字节，父进程按 UTF-8 解码会得到乱码，
+    # 依赖中文子串的断言（术语编号、复数图/表编号）会误判为失败。
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
     r = subprocess.run([sys.executable, os.path.join(HERE, script)] + args,
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       env=env)
     return r.returncode, (r.stdout or "") + (r.stderr or "")
 
 
