@@ -67,3 +67,7 @@
 3. 校验：`python scripts/check_numbers.py <对照md>`（漏译必须为 0）→ `paper_digest.py <md> --out <导读md>`（无悬挂引用）。
 4. 编译：`python scripts/build_pdf.py <输出.pdf> <md文件...> [--theme auto|clinical|ml|general]`。
 5. 改脚本后：`python scripts/selftest.py`，25 项断言必须全 PASS。
+
+## 许可证
+
+木兰宽松许可证第 2 版（Mulan PSL v2），见 [LICENSE](LICENSE)。
